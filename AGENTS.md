@@ -60,6 +60,14 @@ can undo in the app.
 - The data is the user's own. To get rid of a duplicate or dropped item, archive it; delete only
   when the user asks.
 
+## Task triage (kaku-app)
+
+When classifying a new idea, bug, or request into OpenBoard/KakuBoard — deciding `Backlog` vs
+`To Do`, existing vs new `Module`, existing vs new `Labels`, or `Trivial (OS)` vs
+`Ingeniería (WK + RV)` — read `.agents/task-triage.md` (in `kaku-app/kaku-board`), inspect
+live names with `list_projects`, and present the compact classification proposal before writing
+(unless the user already asked to create/execute immediately).
+
 ## Where the data is
 
 `~/Library/Application Support/OpenBoard/OpenBoard.sqlite` on a Mac, `~/.local/share/OpenBoard/OpenBoard.sqlite`
