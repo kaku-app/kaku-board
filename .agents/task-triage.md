@@ -48,18 +48,28 @@ Cada label responde a un atributo estable (nunca a estado `backlog`/`doing`):
 | Cambio acotado, reversible (`two-way`), 1–3 archivos, sin diseño arquitectónico ni migración de esquema (ej. ícono, docs, flag, config, ajuste CSS puntual) | **`Trivial (OS)`** | Ejecución directa en un paso, verificación liviana (`check` / `test`), sin `RV` formal ni spec previo. |
 | Requiere decisiones de diseño/spec, toca esquema SQLite (`db.rs`), contratos MCP/CLI, lógica de estado, múltiples módulos o tiene riesgo de regresión | **`Ingeniería (WK + RV)`** | Primero `Investigating` / spec (o desglose en tickets bajo un Module), implementación por `WK`, pruebas reales y auditoría `RV` antes de `Done`. |
 
-### 5. Tipo y prioridad
+### 5. Tipo y prioridad (alineado con `/triage` de GitHub)
+
+Mapeo de vocabulario entre GitHub (`skills`) y OpenBoard / KakuBoard:
+- `bug` / `enhancement` → `Type` (`bug`, `feature`, `improvement`, `task`)
+- `spec` padre → `Module` (`NN · Nombre`)
+- `needs-triage` / `needs-info` → `Backlog` · `ready-for-agent` → `To Do` · `wontfix` → `Archive`
 
 - **Tipo (`type`):**
   - `bug` → algo roto o que no coincide con lo esperado
   - `feature` → capacidad nueva visible para el usuario o agentes
   - `improvement` → mejora de UX, ergonomía o rendimiento sobre algo que ya existe
   - `task` → trabajo operativo, infra, CI, docs o configuración
-- **Prioridad (`priority`):**
-  - `urgent` → bloquea el trabajo actual de hoy
-  - `high` → alto impacto inmediato o desbloquea el siguiente bloque
-  - `medium` → valor claro, entra en el orden normal
-  - `low` → pulido menor / *nice-to-have*
+
+- **Prioridad (`priority`):** decide la posición y el rol de la tarea en `Backlog` y `To Do`:
+
+| Priority | Rol operativo | Cuándo asignarla |
+| :--- | :--- | :--- |
+| **`urgent`** | **Bloqueante hoy** | Rompe el flujo actual o impide avanzar en un carril abierto; interrumpe lo demás. |
+| **`high`** | **`What's Next`** | Siguiente bloque prioritario a promover, handoff activo de sesión, o fricción diaria real. |
+| **`medium`** | **Cola normal** | Valor claro, entra en orden normal después de *What's Next* sin prisa inmediata. |
+| **`low`** | **`Maybe` (cold backlog)** | Ya evaluada; pulido menor, *nice-to-have* o idea que puede esperar semanas en frío. |
+| **`none`** | **`needs-triage`** | Captura rápida sin evaluar todavía; al pasar por triage el agente la promueve a uno de los 4 niveles anteriores. |
 
 ---
 
