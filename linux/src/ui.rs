@@ -470,9 +470,37 @@ pub fn is_emoji(icon: &str) -> bool {
     icon.chars().next().is_some_and(|c| !c.is_ascii())
 }
 
-/// A project's icon on its own, never on a color tile: its emoji or its symbol; a folder without one.
+/// A project's emoji, symbol, or first letter on its color tile (KakuBoard override).
 pub fn project_tile(project: &Project, size: i32) -> gtk::Widget {
-    project_icon(&project.icon, size)
+    let overlay = gtk::Overlay::new();
+    let color = theme_colors(project)[0];
+    overlay.set_child(Some(&glyph(Glyph::Tile(color), size)));
+    let fg: gtk::Widget = if is_emoji(&project.icon) {
+        let label = gtk::Label::new(None);
+        label.set_markup(&format!(
+            "<span size=\"{}\">{}</span>",
+            size * 1024 * 60 / 100,
+            glib::markup_escape_text(&project.icon)
+        ));
+        label.upcast()
+    } else if !project.icon.is_empty() {
+        let sym = glyph(Glyph::Symbol(symbol(&project.icon)), (size * 70 / 100).max(12));
+        sym.add_css_class("ob-tile-letter");
+        sym.upcast()
+    } else {
+        let initial = project.name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default();
+        let letter = gtk::Label::new(None);
+        letter.set_markup(&format!(
+            "<span size=\"{}\">{}</span>",
+            size * 1024 * 52 / 100,
+            glib::markup_escape_text(&initial)
+        ));
+        letter.add_css_class("ob-tile-letter");
+        letter.upcast()
+    };
+    overlay.add_overlay(&fg);
+    overlay.set_valign(gtk::Align::Center);
+    overlay.upcast()
 }
 
 pub fn project_icon(icon: &str, size: i32) -> gtk::Widget {
@@ -495,9 +523,11 @@ pub enum Glyph {
     Prio(Priority),
     Kind(TaskKind),
     Dot(Rgb),
+    Tile(Rgb),
     /// A project icon: SVG path data from `icons`.
     Symbol(&'static str),
     /// A project without an icon in the bottom bar.
+    #[allow(dead_code)]
     Bullet,
 }
 
@@ -729,6 +759,11 @@ fn draw(g: &Glyph, cr: &cairo::Context, on_dark: bool) {
         Glyph::Dot(color) => {
             src(cr, color, 1.0);
             circle(cr, 8.0, 8.0, 5.0);
+            let _ = cr.fill();
+        }
+        Glyph::Tile(color) => {
+            src(cr, color, 1.0);
+            rrect(cr, 0.0, 0.0, 16.0, 16.0, 4.0);
             let _ = cr.fill();
         }
         Glyph::Symbol(path) => {

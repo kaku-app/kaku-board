@@ -182,14 +182,9 @@ pub fn build(app: &A) {
     bottom.append(&ui::spacer());
     for (index, project) in s.projects.iter().enumerate() {
         let (a, pid) = (app.clone(), project.id.clone());
-        // Dots, as in Arc; the current project shows its icon, if it has one.
-        let tile: gtk::Widget = if project.id == s.pid && !project.icon.is_empty() {
-            ui::project_tile(project, 18)
-        } else {
-            ui::glyph(Glyph::Bullet, 18).upcast()
-        };
+        let tile = ui::project_tile(project, 20);
         if project.id != s.pid {
-            tile.set_opacity(0.45);
+            tile.set_opacity(0.55);
         }
         let tip = if index < 9 { format!("{} (Alt {})", project.name, index + 1) } else { project.name.clone() };
         let b = ui::button(&tile, "bare", &tip, move || a.open_project(&pid));

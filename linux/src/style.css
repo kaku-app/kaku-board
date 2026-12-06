@@ -64,6 +64,7 @@ textview.ob-notes { padding: 6px; border-radius: 8px; background: alpha(currentC
 progressbar > trough, progressbar > trough > progress { min-height: 5px; border-radius: 3px; }
 progressbar > trough > progress { background: @accent; }
 progressbar > trough { background: alpha(currentColor, 0.12); }
+.ob-tile-letter { color: white; font-weight: 700; }
 
 /* The window buttons as on the Mac: three small colored dots. */
 windowcontrols.ob-lights { margin: 6px 0 0 6px; }
