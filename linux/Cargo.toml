@@ -6,7 +6,7 @@ publish = false
 license = "MIT"
 
 [[bin]]
-name = "openboard"
+name = "kaku-board"
 path = "src/main.rs"
 
 [dependencies]

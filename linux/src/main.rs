@@ -133,7 +133,7 @@ pub struct App {
 pub type A = Rc<App>;
 
 fn settings_path() -> PathBuf {
-    glib::user_config_dir().join("OpenBoard/settings")
+    glib::user_config_dir().join("KakuBoard/settings")
 }
 
 impl App {
@@ -466,7 +466,7 @@ fn build(application: &gtk::Application) {
 
     let win = gtk::ApplicationWindow::builder()
         .application(application)
-        .title("OpenBoard")
+        .title("KakuBoard")
         .default_width(1280)
         .default_height(800)
         .build();
@@ -635,8 +635,8 @@ fn main() -> glib::ExitCode {
     }
     assets::load_font();
     // Every window, dialogs too, carries the app id, so the desktop file and window rules match.
-    glib::set_prgname(Some("io.github.igorsyrbu.OpenBoard"));
-    let application = gtk::Application::builder().application_id("io.github.igorsyrbu.OpenBoard").build();
+    glib::set_prgname(Some("io.github.kaku.Board"));
+    let application = gtk::Application::builder().application_id("io.github.kaku.Board").build();
     application.connect_activate(|application| match application.active_window() {
         Some(window) => window.present(),
         None => build(application),

@@ -9,18 +9,18 @@
 set -eu
 cd "$(dirname "$0")"
 
-if [ -x ./openboard ] && [ -f ./openboard.png ]; then
-  binary=./openboard icon=./openboard.png
+if [ -x ./kaku-board ] && [ -f ./kaku-board.png ]; then
+  binary=./kaku-board icon=./kaku-board.png
 else
   cargo build --release
-  binary=target/release/openboard icon=../site/shared/icons/columns-dark.png
+  binary=target/release/kaku-board icon=../site/shared/icons/columns-dark.png
 fi
 
 bin="${XDG_BIN_HOME:-$HOME/.local/bin}"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
-id=io.github.igorsyrbu.OpenBoard
+id=io.github.kaku.Board
 
-install -Dm755 "$binary" "$bin/openboard"
+install -Dm755 "$binary" "$bin/kaku-board"
 # An icon already chosen in Settings stays.
 [ -f "$data/icons/hicolor/256x256/apps/$id.png" ] || install -Dm644 "$icon" "$data/icons/hicolor/256x256/apps/$id.png"
 mkdir -p "$data/applications"
@@ -28,12 +28,12 @@ mkdir -p "$data/applications"
 cat > "$data/applications/$id.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=OpenBoard
-Comment=Plan. Organize. Execute.
-Exec=$bin/openboard
+Name=KakuBoard
+Comment=Plan. Organize. Execute. (kaku-app shadow fork)
+Exec=$bin/kaku-board
 Icon=$id
 Categories=Office;ProjectManagement;
 StartupWMClass=$id
 DESKTOP
 
-echo "installed $bin/openboard"
+echo "installed $bin/kaku-board"
