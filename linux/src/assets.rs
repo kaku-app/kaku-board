@@ -17,6 +17,7 @@ macro_rules! icons {
     };
 }
 icons!(
+    "kaku-dragon",
     "checklist-dark",
     "checklist-light",
     "checkmark-dark",
@@ -38,7 +39,7 @@ icons!(
     "stack-dark",
     "stack-light",
 );
-pub const DEFAULT_ICON: &str = "columns-dark";
+pub const DEFAULT_ICON: &str = "kaku-dragon";
 
 #[link(name = "fontconfig")]
 unsafe extern "C" {
@@ -61,7 +62,7 @@ pub fn load_font() {
 
 /// The app icon `name` (or the default) as a texture, for the sidebar.
 pub fn icon_texture(name: &str) -> Option<gtk4::gdk::Texture> {
-    let bytes = ICONS.iter().find(|(n, _)| *n == name).map_or(ICONS[4].1, |(_, b)| b);
+    let bytes = ICONS.iter().find(|(n, _)| *n == name).map_or(ICONS[0].1, |(_, b)| b);
     gtk4::gdk::Texture::from_bytes(&glib::Bytes::from_static(bytes)).ok()
 }
 
@@ -70,14 +71,17 @@ pub fn icon_path() -> PathBuf {
     glib::user_data_dir().join(format!("icons/hicolor/256x256/apps/{APP_ID}.png"))
 }
 
-/// Writes the icon `name` where launchers look for it.
+/// Writes the icon `name` where launchers look for it and refreshes the hicolor icon cache.
 pub fn set_icon(name: &str) -> std::io::Result<()> {
-    let bytes = ICONS.iter().find(|(n, _)| *n == name).map_or(ICONS[4].1, |(_, b)| b);
+    let bytes = ICONS.iter().find(|(n, _)| *n == name).map_or(ICONS[0].1, |(_, b)| b);
     let path = icon_path();
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, bytes)
+    std::fs::write(&path, bytes)?;
+    let hicolor = glib::user_data_dir().join("icons/hicolor");
+    let _ = std::process::Command::new("gtk-update-icon-cache").args(["-f", "-t"]).arg(&hicolor).output();
+    Ok(())
 }
 
 /// The first run of a bare binary puts the chosen (or default) icon in place; a chosen one stays.
@@ -92,7 +96,7 @@ mod tests {
     #[test]
     fn carries_the_font_and_every_icon() {
         assert!(super::INTER.len() > 100_000);
-        assert_eq!(super::ICONS[4].0, super::DEFAULT_ICON);
+        assert_eq!(super::ICONS[0].0, super::DEFAULT_ICON);
         assert!(super::ICONS.iter().all(|(_, png)| png.starts_with(b"\x89PNG")));
     }
 }
