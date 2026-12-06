@@ -1,0 +1,98 @@
+# Self-contained upstream sync for the kaku-app/kaku-board shadow fork.
+# `robert-flo/fleet` is a private personal repo and cannot be called across orgs,
+# so this workflow mirrors the ADR 0024 logic directly:
+#   - `upstream` mirrors robert-flo/kaku-fo_openboard:upstream (igorsyrbu/openboard main)
+#   - `pr-linux` mirrors robert-flo/kaku-fo_openboard:pr-linux (TAnomaly/openboard linux)
+#   - `master` rebases onto `pr-linux` (until upstream merges Linux support)
+#
+# If `master` is protected or a rebase touches `.github/workflows/`, set repo secret
+# FORK_SYNC_PAT with contents + workflow + issues.
+
+name: Sync upstream shadow fork
+
+on:
+  schedule:
+    # 04:15 America/El_Salvador (UTC-6) -> 10:15 UTC (after kaku-fo_openboard at 10:00)
+    - cron: "15 10 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout shadow fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+          token: ${{ secrets.FORK_SYNC_PAT || github.token }}
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Mirror upstream & pr-linux, rebase master or open issue
+        env:
+          GH_TOKEN: ${{ secrets.FORK_SYNC_PAT || github.token }}
+          SOURCE_REPO: robert-flo/kaku-fo_openboard
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          git remote remove fo-upstream 2>/dev/null || true
+          git remote add fo-upstream "https://github.com/${SOURCE_REPO}.git"
+          git fetch --no-tags fo-upstream upstream pr-linux
+          git fetch origin
+
+          # Update mirror branches
+          git checkout -B upstream fo-upstream/upstream
+          git checkout -B pr-linux fo-upstream/pr-linux
+
+          # Rebase shadow fork default branch onto pr-linux
+          git checkout -B master origin/master
+          if git rebase pr-linux; then
+            echo "Rebase of master onto pr-linux succeeded."
+            git push --force-with-lease origin upstream pr-linux
+            git push --force-with-lease origin master
+            exit 0
+          fi
+
+          echo "Rebase conflict; aborting and not pushing."
+          CONFLICT_FILES="$(git diff --name-only --diff-filter=U 2>/dev/null || true)"
+          git rebase --abort
+
+          REPO="${GITHUB_REPOSITORY}"
+          TITLE="[Conflicto Rebase] Sincronización de master en kaku-board requiere intervención"
+          BODY="$(cat <<EOF
+          Se detectó un conflicto al rebasear \`master\` sobre \`pr-linux\` (espejo de \`${SOURCE_REPO}:pr-linux\`).
+
+          Run: ${RUN_URL}
+
+          ### Archivos en conflicto
+          \`\`\`
+          ${CONFLICT_FILES:-"(no listados)"}
+          \`\`\`
+
+          El workflow abortó el rebase y **no** hizo push de ninguna rama.
+          EOF
+          )"
+
+          OPEN_NUM="$(gh issue list -R "$REPO" --state open --limit 50 --json number,title \
+            --jq '[.[] | select(.title | startswith("[Conflicto Rebase]"))] | .[0].number // empty')"
+
+          if [[ -n "${OPEN_NUM}" ]]; then
+            gh issue comment -R "$REPO" "$OPEN_NUM" --body "$BODY"
+          else
+            gh issue create -R "$REPO" --title "$TITLE" --body "$BODY"
+          fi
+
+          exit 1
