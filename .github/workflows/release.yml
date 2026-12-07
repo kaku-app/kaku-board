@@ -6,8 +6,8 @@
 #
 # The DMG is attached twice: OpenBoard-0.2.0.dmg, and OpenBoard.dmg, which the
 # site's download links point at through releases/latest, so they never change.
-# The Linux app goes beside it the same way: OpenBoard-0.2.0-linux-x86_64.tar.gz and
-# OpenBoard-linux-x86_64.tar.gz. Unpack it and run ./install.sh; the font and icons are inside.
+# The Linux app goes beside it the same way: kaku-board-0.2.0-linux-x86_64.tar.gz and
+# kaku-board-linux-x86_64.tar.gz. Unpack it and run ./install.sh; the font and icons are inside.
 name: Release
 
 on:
@@ -47,10 +47,16 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.dmg --title "OpenBoard ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" \
+              --title "KakuBoard ${GITHUB_REF_NAME#v}" \
+              --generate-notes \
+              --verify-tag || gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber
 
   linux:
-    needs: dmg
     # The oldest Ubuntu with GTK 4.12, so the binary runs on it and everything newer.
     runs-on: ubuntu-24.04
     permissions:
@@ -64,16 +70,25 @@ jobs:
         run: cargo test --locked && cargo build --release --locked
       - name: Pack
         run: |
+          [[ "$GITHUB_REF_TYPE" == tag ]] || { echo "Run this on a tag (Use workflow from › Tags), like v0.1.0."; exit 1; }
           version="${GITHUB_REF_NAME#v}"
-          mkdir -p dist/OpenBoard
-          cp linux/target/release/openboard linux/install.sh linux/fonts/Inter-LICENSE.txt LICENSE dist/OpenBoard/
-          cp site/shared/icons/columns-dark.png dist/OpenBoard/openboard.png
-          tar -C dist -czf "dist/OpenBoard-$version-linux-x86_64.tar.gz" OpenBoard
-          cp "dist/OpenBoard-$version-linux-x86_64.tar.gz" dist/OpenBoard-linux-x86_64.tar.gz
-      - name: Attach to the release
+          mkdir -p dist/kaku-board
+          cp linux/target/release/kaku-board linux/install.sh linux/fonts/Inter-LICENSE.txt LICENSE dist/kaku-board/
+          cp site/shared/icons/kaku-dragon.png dist/kaku-board/kaku-board.png
+          cp linux/icons/kaku-dragon-48.png dist/kaku-board/kaku-board-48.png
+          tar -C dist -czf "dist/kaku-board-$version-linux-x86_64.tar.gz" kaku-board
+          cp "dist/kaku-board-$version-linux-x86_64.tar.gz" dist/kaku-board-linux-x86_64.tar.gz
+      - name: Publish or attach to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" \
+              --title "KakuBoard ${GITHUB_REF_NAME#v}" \
+              --generate-notes \
+              --verify-tag || gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1
+          fi
+          gh release upload "$GITHUB_REF_NAME" dist/*.tar.gz --clobber
 
   site:
     needs: dmg
