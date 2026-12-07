@@ -2,6 +2,7 @@
 # Automated staging and default-install checks for linux/install.sh.
 set -eu
 
+unset CARGO_TARGET_DIR
 linux_dir="$(CDPATH='' cd -- "$(dirname "$0")" && pwd)"
 repo_root="$(CDPATH='' cd -- "$linux_dir/.." && pwd)"
 prebuilt="$linux_dir/target/release/kaku-board"
@@ -12,6 +13,10 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+
+id="io.github.kaku.Board"
+icon256="$repo_root/site/shared/icons/kaku-dragon.png"
+icon48="$linux_dir/icons/kaku-dragon-48.png"
 
 fail() {
     echo "FAIL: $*" >&2
@@ -32,6 +37,33 @@ assert_same_file() {
 assert_desktop_line() {
     [ -f "$1" ] || fail "missing desktop file: $1"
     grep -Fxq "$2" "$1" || fail "missing line '$2' in $1"
+}
+
+assert_installed_tree() {
+    bin_dir="$1"
+    data_dir="$2"
+    expected_exec="$3"
+    assert_mode_755 "$bin_dir/kaku-board"
+    assert_same_file "$bin_dir/kaku-board" "$prebuilt"
+    assert_same_file "$data_dir/icons/hicolor/256x256/apps/$id.png" "$icon256"
+    assert_same_file "$data_dir/icons/hicolor/48x48/apps/$id.png" "$icon48"
+    desktop="$data_dir/applications/$id.desktop"
+    assert_desktop_line "$desktop" "Exec=$expected_exec"
+    assert_desktop_line "$desktop" "Icon=$id"
+    assert_desktop_line "$desktop" "StartupWMClass=$id"
+}
+
+assert_staging_install() {
+    stage="$1"
+    cache_log="$2"
+    assert_installed_tree "$stage/usr/bin" "$stage/usr/share" "/usr/bin/kaku-board"
+    desktop="$stage/usr/share/applications/$id.desktop"
+    if grep -Fq "$stage" "$desktop"; then
+        fail "DESTDIR leaked into $desktop"
+    fi
+    if [ -s "$cache_log" ]; then
+        fail "cache hooks ran during staging install: $(cat "$cache_log")"
+    fi
 }
 
 # Shims to verify cargo is not reinvoked for prebuilt binaries and cache hooks
@@ -56,10 +88,6 @@ fi
 SHIM
 chmod 755 "$tmp/shims/cargo" "$tmp/shims/gtk-update-icon-cache" "$tmp/shims/update-desktop-database"
 
-id="io.github.kaku.Board"
-icon256="$repo_root/site/shared/icons/kaku-dragon.png"
-icon48="$linux_dir/icons/kaku-dragon-48.png"
-
 # 1. Staging install from source with prebuilt binary (PREFIX=/usr, DESTDIR=<tmpdir>)
 stage_src="$tmp/stage-src"
 cache_stage_src="$tmp/cache-stage-src.log"
@@ -69,21 +97,7 @@ PATH="$tmp/shims:$PATH" \
     DESTDIR="$stage_src" \
     HOME="$tmp/unused-home" \
     "$linux_dir/install.sh"
-
-assert_mode_755 "$stage_src/usr/bin/kaku-board"
-assert_same_file "$stage_src/usr/bin/kaku-board" "$prebuilt"
-assert_same_file "$stage_src/usr/share/icons/hicolor/256x256/apps/$id.png" "$icon256"
-assert_same_file "$stage_src/usr/share/icons/hicolor/48x48/apps/$id.png" "$icon48"
-desktop_src="$stage_src/usr/share/applications/$id.desktop"
-assert_desktop_line "$desktop_src" "Exec=/usr/bin/kaku-board"
-assert_desktop_line "$desktop_src" "Icon=$id"
-assert_desktop_line "$desktop_src" "StartupWMClass=$id"
-if grep -Fq "$stage_src" "$desktop_src"; then
-    fail "DESTDIR leaked into $desktop_src"
-fi
-if [ -s "$cache_stage_src" ]; then
-    fail "cache hooks ran during staging install: $(cat "$cache_stage_src")"
-fi
+assert_staging_install "$stage_src" "$cache_stage_src"
 
 # 2. User-local default install (no PREFIX, no DESTDIR)
 user_home="$tmp/user-home"
@@ -95,15 +109,7 @@ cache_user="$tmp/cache-user.log"
         HOME="$user_home" \
         "$linux_dir/install.sh"
 )
-
-assert_mode_755 "$user_home/.local/bin/kaku-board"
-assert_same_file "$user_home/.local/bin/kaku-board" "$prebuilt"
-assert_same_file "$user_home/.local/share/icons/hicolor/256x256/apps/$id.png" "$icon256"
-assert_same_file "$user_home/.local/share/icons/hicolor/48x48/apps/$id.png" "$icon48"
-desktop_user="$user_home/.local/share/applications/$id.desktop"
-assert_desktop_line "$desktop_user" "Exec=$user_home/.local/bin/kaku-board"
-assert_desktop_line "$desktop_user" "Icon=$id"
-assert_desktop_line "$desktop_user" "StartupWMClass=$id"
+assert_installed_tree "$user_home/.local/bin" "$user_home/.local/share" "$user_home/.local/bin/kaku-board"
 grep -Fq "gtk-update-icon-cache" "$cache_user" || fail "expected gtk-update-icon-cache in user-local install"
 grep -Fq "update-desktop-database" "$cache_user" || fail "expected update-desktop-database in user-local install"
 
@@ -124,20 +130,6 @@ PATH="$tmp/shims:$PATH" \
     DESTDIR="$stage_tarball" \
     HOME="$tmp/unused-home" \
     "$tarball_dir/install.sh"
-
-assert_mode_755 "$stage_tarball/usr/bin/kaku-board"
-assert_same_file "$stage_tarball/usr/bin/kaku-board" "$prebuilt"
-assert_same_file "$stage_tarball/usr/share/icons/hicolor/256x256/apps/$id.png" "$icon256"
-assert_same_file "$stage_tarball/usr/share/icons/hicolor/48x48/apps/$id.png" "$icon48"
-desktop_tarball="$stage_tarball/usr/share/applications/$id.desktop"
-assert_desktop_line "$desktop_tarball" "Exec=/usr/bin/kaku-board"
-assert_desktop_line "$desktop_tarball" "Icon=$id"
-assert_desktop_line "$desktop_tarball" "StartupWMClass=$id"
-if grep -Fq "$stage_tarball" "$desktop_tarball"; then
-    fail "DESTDIR leaked into $desktop_tarball"
-fi
-if [ -s "$cache_stage_tarball" ]; then
-    fail "cache hooks ran during tarball staging install: $(cat "$cache_stage_tarball")"
-fi
+assert_staging_install "$stage_tarball" "$cache_stage_tarball"
 
 echo "PASS: staging, user-local, and tarball install checks succeeded"
