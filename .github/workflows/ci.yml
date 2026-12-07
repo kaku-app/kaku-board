@@ -49,3 +49,8 @@ jobs:
       - name: Tests
         run: cargo test --locked
         working-directory: linux
+      - name: Release build
+        run: cargo build --release --locked
+        working-directory: linux
+      - name: Staging install test
+        run: ./linux/test-install.sh
