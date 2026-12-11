@@ -1,22 +1,16 @@
-# Self-contained upstream sync for the kaku-app/kaku-board shadow fork.
-# `robert-flo/fleet` is a private personal repo and cannot be called across orgs,
-# so this workflow mirrors the ADR 0024 logic directly:
-#   - `upstream` mirrors robert-flo/kaku-fo_openboard:upstream (igorsyrbu/openboard main)
-#   - `master` rebases onto `upstream`
-#
-# If `master` is protected or a rebase touches `.github/workflows/`, set repo secret
-# FORK_SYNC_PAT with contents + workflow + issues.
-
-name: Sync upstream shadow fork
+# Mirrors kaku-app/kaku-board into the `upstream` branch of this fork.
+# `personal` is never rebased or force-pushed here: upstream changes enter
+# only by manual cherry-pick (see Makefile `report` and `sync`).
+name: Mirror upstream
 
 on:
   schedule:
-    # 04:15 America/El_Salvador (UTC-6) -> 10:15 UTC (after kaku-fo_openboard at 10:00)
+    # Once a day; the hour no longer depends on the openboard sync.
     - cron: "15 10 * * *"
   workflow_dispatch:
 
 concurrency:
-  group: sync-upstream-${{ github.repository }}
+  group: mirror-upstream-${{ github.repository }}
   cancel-in-progress: false
 
 permissions:
@@ -24,10 +18,10 @@ permissions:
   issues: write
 
 jobs:
-  sync:
+  mirror:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout shadow fork
+      - name: Checkout fork
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -39,53 +33,41 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Mirror upstream, rebase master or open issue
+      - name: Mirror upstream or open issue
         env:
           GH_TOKEN: ${{ secrets.FORK_SYNC_PAT || github.token }}
-          SOURCE_REPO: robert-flo/kaku-fo_openboard
+          SOURCE_REPO: kaku-app/kaku-board
+          SOURCE_BRANCH: master
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
 
-          git remote remove fo-upstream 2>/dev/null || true
-          git remote add fo-upstream "https://github.com/${SOURCE_REPO}.git"
-          git fetch --no-tags fo-upstream upstream
-          git fetch origin
+          git remote add upstream "https://github.com/${SOURCE_REPO}.git" 2>/dev/null || true
+          git fetch --no-tags upstream "${SOURCE_BRANCH}"
 
-          # Update mirror branch
-          git checkout -B upstream fo-upstream/upstream
-
-          # Rebase shadow fork default branch onto upstream
-          git checkout -B master origin/master
-          if git rebase upstream; then
-            echo "Rebase of master onto upstream succeeded."
-            git push --force-with-lease origin upstream
-            git push --force-with-lease origin master
+          if git push origin "FETCH_HEAD:refs/heads/upstream"; then
+            echo "upstream mirrored to $(git rev-parse --short FETCH_HEAD)."
             exit 0
           fi
 
-          echo "Rebase conflict; aborting and not pushing."
-          CONFLICT_FILES="$(git diff --name-only --diff-filter=U 2>/dev/null || true)"
-          git rebase --abort
-
           REPO="${GITHUB_REPOSITORY}"
-          TITLE="[Conflicto Rebase] Sincronización de master en kaku-board requiere intervención"
+          TITLE="[Espejo] upstream no pudo actualizarse en kaku-board"
           BODY="$(cat <<EOF
-          Se detectó un conflicto al rebasear \`master\` sobre \`upstream\` (espejo de \`${SOURCE_REPO}:upstream\`).
+          El espejo \`upstream\` de \`${SOURCE_REPO}:${SOURCE_BRANCH}\` no pudo actualizarse por fast-forward.
 
           Run: ${RUN_URL}
 
-          ### Archivos en conflicto
-          \`\`\`
-          ${CONFLICT_FILES:-"(no listados)"}
-          \`\`\`
+          \`personal\` no fue tocada. Revisá la divergencia y resolvé a mano:
 
-          El workflow abortó el rebase y **no** hizo push de ninguna rama.
+          \`\`\`
+          git fetch upstream
+          git log --oneline --left-right upstream/${SOURCE_BRANCH}...origin/upstream
+          \`\`\`
           EOF
           )"
 
           OPEN_NUM="$(gh issue list -R "$REPO" --state open --limit 50 --json number,title \
-            --jq '[.[] | select(.title | startswith("[Conflicto Rebase]"))] | .[0].number // empty')"
+            --jq '[.[] | select(.title | startswith("[Espejo]"))] | .[0].number // empty')"
 
           if [[ -n "${OPEN_NUM}" ]]; then
             gh issue comment -R "$REPO" "$OPEN_NUM" --body "$BODY"
